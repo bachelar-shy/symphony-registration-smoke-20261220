@@ -1,0 +1,36 @@
+name: Symphony hosted CI and release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --check HEAD
+          if [ -d src ]; then python3 -m compileall -q src; fi
+          if [ -d tests ]; then python3 -m unittest discover -s tests -v; fi
+          if [ -f package-lock.json ]; then npm ci --ignore-scripts; npm test; fi
+          if [ -f package.json ] && [ ! -f package-lock.json ]; then echo 'Lockfile required'; exit 1; fi
+      - name: Package verified source
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          git archive --format=tar HEAD > "$RUNNER_TEMP/release/source.tar"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/release/source-commit.txt"
+          cd "$RUNNER_TEMP/release"
+          sha256sum source.tar source-commit.txt > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: symphony-release-${{ github.sha }}
+          path: ${{ runner.temp }}/release/
+          retention-days: 3
