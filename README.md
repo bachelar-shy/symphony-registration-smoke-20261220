@@ -1,0 +1,2 @@
+# symphony-registration-smoke-20261220
+Symphony project 88c1e692c69b4a0798eb79aeb042c909
